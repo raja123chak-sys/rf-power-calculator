@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RF Power and Cable Loss Calculator</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --fg: #0f172a;
+      --muted: #64748b;
+      --accent: #e8590c;
+      --accent-dark: #c2410c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 1020px;
+      margin: 0 auto;
+      padding: 24px 20px 48px;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+    header {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 12px;
+    }
+    h1 { margin: 0; font-size: 1.75rem; font-weight: 650; letter-spacing: -0.02em; }
+    .subtitle { margin: 4px 0 0; font-size: 0.9rem; color: var(--muted); }
+    .presets { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 0.78rem; color: var(--muted); }
+    .freq-preset {
+      padding: 5px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--fg);
+      cursor: pointer;
+      font-size: 0.78rem;
+      transition: border-color 0.15s, color 0.15s;
+    }
+    .freq-preset:hover { border-color: var(--accent); color: var(--accent); }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+    }
+    .sliders {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 24px;
+      margin-bottom: 20px;
+    }
+    .slider-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 8px;
+    }
+    .slider-head label { font-size: 0.9rem; font-weight: 600; }
+    .slider-val { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.88rem; color: var(--muted); }
+    .slider-ticks { display: flex; justify-content: space-between; font-size: 0.74rem; color: var(--muted); margin-top: 6px; }
+    input[type="range"].rf-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"].rf-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid #fff;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.3);
+      cursor: pointer;
+    }
+    .inputs-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 14px;
+    }
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field.hidden { display: none; }
+    .field label { font-size: 0.78rem; font-weight: 600; }
+    .field input, .field select {
+      height: 40px;
+      padding: 0 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.9rem;
+      background: #fff;
+      color: var(--fg);
+      outline: none;
+    }
+    .field input:focus, .field select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(232, 89, 12, 0.2);
+    }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      opacity: 1;
+      height: 28px;
+      cursor: pointer;
+    }
+    .hero {
+      background: #0f1d33;
+      color: #f8fafc;
+      border-radius: 12px;
+      padding: 26px;
+      box-shadow: 0 8px 24px rgba(15, 29, 51, 0.16);
+    }
+    .hero h2 { margin: 0; font-size: 1.55rem; font-weight: 700; color: #fff; }
+    .hero-sub { margin: 6px 0 18px; font-size: 0.9rem; color: #94a3b8; }
+    .svg-wrap { width: 100%; overflow-x: auto; }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 16px;
+      margin-top: 16px;
+    }
+    .metric { border-left: 3px solid #f06000; padding: 2px 0 2px 14px; }
+    .metric-label { font-size: 0.78rem; color: #94a3b8; }
+    .metric-val { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1.05rem; font-weight: 700; color: #fff; margin-top: 2px; }
+    .etsi-panel {
+      margin-top: 20px;
+      padding: 16px;
+      border-radius: 10px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(148,163,184,0.22);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .etsi-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .etsi-title-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .etsi-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      border: 1px solid transparent;
+    }
+    .etsi-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .etsi-select {
+      height: 32px;
+      padding: 0 10px;
+      border-radius: 6px;
+      background: #1a2c48;
+      color: #fff;
+      border: 1px solid rgba(148,163,184,0.3);
+      font-size: 0.78rem;
+      outline: none;
+    }
+    .etsi-btn {
+      height: 32px;
+      padding: 0 12px;
+      border-radius: 6px;
+      background: #e8590c;
+      color: #fff;
+      border: none;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .etsi-btn:hover { opacity: 0.9; }
+    .etsi-track { width: 100%; height: 10px; border-radius: 999px; background: rgba(148,163,184,0.2); overflow: hidden; }
+    .etsi-bar { height: 100%; border-radius: 999px; transition: width 0.2s ease, background 0.2s ease; }
+    .etsi-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; font-size: 0.78rem; color: #cbd5e1; }
+    .etsi-max { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: #94a3b8; }
+    .chart-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .chart-head h3 { margin: 0; font-size: 1rem; }
+    .chart-head p { margin: 2px 0 0; font-size: 0.8rem; color: var(--muted); }
+    .legend { display: flex; gap: 16px; font-size: 0.8rem; }
+    .legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .info-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+    .info-grid h3 { margin: 0 0 10px; font-size: 1rem; }
+    .info-grid p, .info-grid li { font-size: 0.88rem; color: var(--muted); margin: 0 0 6px; }
+    .info-grid ul { padding-left: 18px; margin: 0; }
+    .info-grid strong { color: var(--fg); }
+    @keyframes flowDashes { from { stroke-dashoffset: 48; } to { stroke-dashoffset: 0; } }
+    .cable-flow { animation: flowDashes 1.6s linear infinite; }
+    @keyframes rfWave { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
+    .wave-1 { animation: rfWave 2.1s ease-in-out infinite 0s; }
+    .wave-2 { animation: rfWave 2.1s ease-in-out infinite 0.35s; }
+    .wave-3 { animation: rfWave 2.1s ease-in-out infinite 0.7s; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>RF Power and Cable Loss Calculator</h1>
+        <p class="subtitle">Follow the power from the reader, through the cable, to the antenna</p>
+      </div>
+      <div class="presets">
+        <span>Quick freq:</span>
+        <button type="button" data-freq="866" class="freq-preset">866 MHz (EU)</button>
+        <button type="button" data-freq="915" class="freq-preset">915 MHz (US)</button>
+        <button type="button" data-freq="922" class="freq-preset">922 MHz (APAC)</button>
+        <button type="button" data-freq="2450" class="freq-preset">2450 MHz</button>
+      </div>
+    </header>
+
+    <section class="card">
+      <div class="sliders">
+        <div>
+          <div class="slider-head">
+            <label for="readerPower">Reader power</label>
+            <span id="readerPowerLabel" class="slider-val">30 dBm = 1.00 W</span>
+          </div>
+          <input id="readerPower" type="range" min="10" max="36" step="0.5" value="30" class="rf-slider" />
+          <div class="slider-ticks"><span>10 dBm</span><span>20 dBm</span><span>30 dBm (1 W)</span><span>36 dBm</span></div>
+        </div>
+        <div>
+          <div class="slider-head">
+            <label for="cableLength">Cable length</label>
+            <span id="cableLengthLabel" class="slider-val">5 m</span>
+          </div>
+          <input id="cableLength" type="range" min="0" max="30" step="0.5" value="5" class="rf-slider" />
+          <div class="slider-ticks"><span>0 m</span><span>10 m</span><span>20 m</span><span>30 m</span></div>
+        </div>
+      </div>
+
+      <div class="inputs-grid">
+        <div class="field">
+          <label for="cableSelect">Cable</label>
+          <select id="cableSelect">
+            <option value="LMR-195" selected>LMR-195</option>
+            <option value="LMR-200">LMR-200</option>
+            <option value="LMR-240">LMR-240</option>
+            <option value="LMR-300">LMR-300</option>
+            <option value="LMR-400">LMR-400</option>
+            <option value="LMR-600">LMR-600</option>
+            <option value="RG-58">RG-58</option>
+            <option value="RG-174">RG-174</option>
+            <option value="RG-316">RG-316</option>
+            <option value="RG-213">RG-213</option>
+            <option value="other">Other cable</option>
+          </select>
+        </div>
+
+        <div id="customLossWrap" class="field hidden">
+          <label for="customLoss">Loss, dB per metre</label>
+          <input id="customLoss" type="number" min="0" max="5" step="0.05" value="0.4" />
+        </div>
+
+        <div class="field">
+          <label for="connectorLoss">Connector loss, dB</label>
+          <input id="connectorLoss" type="number" min="0" max="10" step="0.1" value="0.5" />
+        </div>
+
+        <div class="field">
+          <label for="antennaGain">Antenna gain</label>
+          <input id="antennaGain" type="number" min="-5" max="30" step="0.5" value="8" />
+        </div>
+
+        <div class="field">
+          <label for="gainUnit">Gain unit</label>
+          <select id="gainUnit">
+            <option value="dBic" selected>dBic (circular)</option>
+            <option value="dBi">dBi (linear)</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="frequency">Frequency, MHz</label>
+          <input id="frequency" type="number" min="50" max="6000" step="1" value="866" />
+        </div>
+      </div>
+    </section>
+
+    <section class="hero">
+      <h2 id="headlinePct">59% of the reader power reaches the antenna</h2>
+      <p id="subSummary" class="hero-sub">1.00 W leaves the reader and 590 mW arrives. The cable loses 1.79 dB and the connectors 0.50 dB.</p>
+
+      <div class="svg-wrap">
+        <svg viewBox="0 0 860 225" style="width:100%; min-width:540px; height:auto; display:block;">
+          <defs>
+            <linearGradient id="cableGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#f97316" />
+              <stop offset="100%" stop-color="#ea580c" />
+            </linearGradient>
+            <linearGradient id="readerGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#5b92e5" />
+              <stop offset="100%" stop-color="#4277cc" />
+            </linearGradient>
+          </defs>
+          <path id="cableRibbon" d="" fill="url(#cableGrad)" />
+          <path id="cableCenterline" d="" fill="none" stroke="#ffffff" stroke-opacity="0.82" stroke-width="2.5" stroke-dasharray="6 18" stroke-linecap="round" class="cable-flow" />
+          <rect x="34" y="56" width="112" height="94" rx="4" fill="url(#readerGrad)" />
+          <text x="90" y="109" text-anchor="middle" fill="#ffffff" font-size="18" font-weight="600">Reader</text>
+          <rect x="652" y="34" width="24" height="142" rx="2" fill="#d8e3f2" />
+          <text x="664" y="202" text-anchor="middle" fill="#e2e8f0" font-size="16" font-weight="500">Antenna</text>
+          <text id="diagramLengthLabel" x="398" y="202" text-anchor="middle" fill="#e2e8f0" font-size="16" font-weight="500">5 m of cable</text>
+          <g id="rfWaves" stroke="#f7cf86" stroke-width="4.5" stroke-linecap="round" fill="none">
+            <path class="wave-1" d="M 696 72 A 48 48 0 0 1 696 138" />
+            <path class="wave-2" d="M 728 54 A 76 76 0 0 1 728 156" />
+            <path class="wave-3" d="M 762 36 A 104 104 0 0 1 762 174" />
+          </g>
+        </svg>
+      </div>
+
+      <div class="metrics">
+        <div class="metric">
+          <div class="metric-label">At the antenna</div>
+          <div id="metricAntenna" class="metric-val">27.71 dBm (590 mW)</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">EIRP, linear part</div>
+          <div id="metricEirp" class="metric-val">32.71 dBm (1.87 W)</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">ERP, linear part</div>
+          <div id="metricErp" class="metric-val">30.56 dBm (1.14 W)</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Cable loss</div>
+          <div id="metricCableLoss" class="metric-val">0.358 dB per metre at 866 MHz</div>
+        </div>
+      </div>
+
+      <div class="etsi-panel">
+        <div class="etsi-top">
+          <div class="etsi-title-wrap">
+            <span id="etsiBadge" class="etsi-badge">Within ETSI limit</span>
+            <span style="font-size:0.86rem; font-weight:600; color:#fff;">ETSI EN 302 208 Regulatory Check</span>
+          </div>
+          <div class="etsi-controls">
+            <select id="etsiBand" class="etsi-select" aria-label="ETSI Band">
+              <option value="lower" selected>865–868 MHz (2 W ERP / 33.01 dBm)</option>
+              <option value="upper">915–921 MHz (4 W ERP / 36.02 dBm)</option>
+            </select>
+            <button type="button" id="etsiAutoBtn" class="etsi-btn">Set max legal power</button>
+          </div>
+        </div>
+        <div class="etsi-track">
+          <div id="etsiBar" class="etsi-bar" style="width:57%; background:#22c55e;"></div>
+        </div>
+        <div class="etsi-foot">
+          <span id="etsiStatusText">ERP is 1.14 W (30.56 dBm) — 2.45 dB below the 2.00 W ERP limit (57% of limit).</span>
+          <span id="etsiMaxReaderText" class="etsi-max">Max legal reader power: 32.45 dBm</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="chart-head">
+        <div>
+          <h3>Power Reaching Antenna vs. Cable Length</h3>
+          <p>Click anywhere on the graph to set the cable length (includes connector loss)</p>
+        </div>
+        <div class="legend">
+          <span><i style="display:inline-block;width:14px;height:3px;background:#e8590c;"></i><b id="legendPrimary">LMR-195</b></span>
+          <span style="color:var(--muted);"><i style="display:inline-block;width:14px;border-top:2px dashed #3b82f6;"></i><span id="legendCompare">LMR-400 (comparison)</span></span>
+        </div>
+      </div>
+      <div class="svg-wrap">
+        <svg id="lossChart" viewBox="0 0 820 250" style="width:100%; min-width:480px; height:auto; display:block; cursor:crosshair;"></svg>
+      </div>
+    </section>
+
+    <section class="info-grid">
+      <div class="card">
+        <h3>Why cable length matters</h3>
+        <p>
+          Every <strong>3 dB</strong> of loss halves the power. At 866 MHz, 10 m of <strong>LMR-195</strong> loses about
+          <strong>3.6 dB</strong>, so less than half of the reader power arrives. The same length of
+          <strong>LMR-400</strong> loses about <strong>1.3 dB</strong>.
+        </p>
+      </div>
+      <div class="card">
+        <h3>The words on the datasheet</h3>
+        <ul>
+          <li><strong>dBm</strong> is power compared with 1 milliwatt. 30 dBm is 1 watt and 33 dBm is about 2 watts.</li>
+          <li><strong>dBi</strong> is antenna gain compared with an ideal point source.</li>
+          <li><strong>dBic</strong> is the gain of a circular antenna. A linear tag receives about 3 dB less, so this page takes 3 dB off.</li>
+          <li><strong>EIRP</strong> is the power after cable loss and antenna gain. <strong>ERP</strong> is EIRP minus 2.15 dB.</li>
+          <li><strong>ETSI EN 302 208</strong> limits EU UHF RFID to <strong>2 W ERP (33.01 dBm)</strong> in 865–868 MHz, or <strong>4 W ERP (36.02 dBm)</strong> in the 915–921 MHz upper band.</li>
+        </ul>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const CABLES = {
+      'LMR-195': { name: 'LMR-195', k1: 0.011708, k2: 0.00001542 },
+      'LMR-200': { name: 'LMR-200', k1: 0.010528, k2: 0.00001083 },
+      'LMR-240': { name: 'LMR-240', k1: 0.007943, k2: 0.00001083 },
+      'LMR-300': { name: 'LMR-300', k1: 0.006306, k2: 0.00001083 },
+      'LMR-400': { name: 'LMR-400', k1: 0.004012, k2: 0.00000853 },
+      'LMR-600': { name: 'LMR-600', k1: 0.002479, k2: 0.00000853 },
+      'RG-58':   { name: 'RG-58',   k1: 0.016700, k2: 0.00004100 },
+      'RG-174':  { name: 'RG-174',  k1: 0.028500, k2: 0.00003900 },
+      'RG-316':  { name: 'RG-316',  k1: 0.026900, k2: 0.00003280 },
+      'RG-213':  { name: 'RG-213',  k1: 0.007600, k2: 0.00002400 }
+    };
+
+    const el = {
+      readerPower: document.getElementById('readerPower'),
+      readerPowerLabel: document.getElementById('readerPowerLabel'),
+      cableLength: document.getElementById('cableLength'),
+      cableLengthLabel: document.getElementById('cableLengthLabel'),
+      cableSelect: document.getElementById('cableSelect'),
+      customLossWrap: document.getElementById('customLossWrap'),
+      customLoss: document.getElementById('customLoss'),
+      connectorLoss: document.getElementById('connectorLoss'),
+      antennaGain: document.getElementById('antennaGain'),
+      gainUnit: document.getElementById('gainUnit'),
+      frequency: document.getElementById('frequency'),
+      headlinePct: document.getElementById('headlinePct'),
+      subSummary: document.getElementById('subSummary'),
+      cableRibbon: document.getElementById('cableRibbon'),
+      cableCenterline: document.getElementById('cableCenterline'),
+      diagramLengthLabel: document.getElementById('diagramLengthLabel'),
+      rfWaves: document.getElementById('rfWaves'),
+      metricAntenna: document.getElementById('metricAntenna'),
+      metricEirp: document.getElementById('metricEirp'),
+      metricErp: document.getElementById('metricErp'),
+      metricCableLoss: document.getElementById('metricCableLoss'),
+      lossChart: document.getElementById('lossChart'),
+      legendPrimary: document.getElementById('legendPrimary'),
+      legendCompare: document.getElementById('legendCompare'),
+      etsiBand: document.getElementById('etsiBand'),
+      etsiBadge: document.getElementById('etsiBadge'),
+      etsiBar: document.getElementById('etsiBar'),
+      etsiStatusText: document.getElementById('etsiStatusText'),
+      etsiMaxReaderText: document.getElementById('etsiMaxReaderText'),
+      etsiAutoBtn: document.getElementById('etsiAutoBtn')
+    };
+
+    const ETSI_LIMITS = {
+      lower: { label: '2.00 W ERP', watts: 2.0, dbm: 33.0103, defaultFreq: 866 },
+      upper: { label: '4.00 W ERP', watts: 4.0, dbm: 36.0206, defaultFreq: 918 }
+    };
+    let currentMaxLegalReaderDbm = 30;
+
+    const dbmToMw = dbm => Math.pow(10, dbm / 10);
+    const formatPower = mw => mw >= 1000 ? `${(mw / 1000).toFixed(2)} W` : mw >= 10 ? `${Math.round(mw)} mW` : mw >= 1 ? `${mw.toFixed(1)} mW` : `${mw.toFixed(2)} mW`;
+
+    function getLossPerMetre(cableKey, freqMhz, customVal) {
+      if (cableKey === 'other') return Math.max(0, Number(customVal) || 0);
+      const c = CABLES[cableKey];
+      const f = Math.max(1, Number(freqMhz) || 866);
+      return c.k1 * Math.sqrt(f) + c.k2 * f;
+    }
+
+    function updateSliderTrack(input) {
+      const pct = ((Number(input.value) - Number(input.min)) / (Number(input.max) - Number(input.min))) * 100;
+      input.style.background = `linear-gradient(to right, #c2410c 0%, #e8590c ${pct}%, #cbd5e1 ${pct}%, #cbd5e1 100%)`;
+    }
+
+    function buildTaperedCable(ratio) {
+      const x0 = 144, x1 = 654, yMid = 104, amp = 14, steps = 60;
+      const hStart = 30;
+      const hEnd = Math.max(4, hStart * Math.pow(Math.max(0.08, Math.min(1, ratio)), 0.72));
+      const topPts = [], botPts = [], midPts = [];
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const x = x0 + (x1 - x0) * t;
+        const y = yMid + Math.sin(t * Math.PI * 2) * amp;
+        const halfH = hStart + (hEnd - hStart) * t;
+        topPts.push([x, y - halfH]);
+        botPts.push([x, y + halfH]);
+        midPts.push([x, y]);
+      }
+      el.cableRibbon.setAttribute('d',
+        topPts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(' ') + ' ' +
+        botPts.reverse().map(p => `L ${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(' ') + ' Z'
+      );
+      el.cableCenterline.setAttribute('d',
+        midPts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(' ')
+      );
+    }
+
+    function renderChart(state) {
+      const svg = el.lossChart;
+      const W = 820, H = 250;
+      const pad = { top: 20, right: 24, bottom: 40, left: 54 };
+      const plotW = W - pad.left - pad.right;
+      const plotH = H - pad.top - pad.bottom;
+      const maxLen = 30;
+      const xScale = m => pad.left + (m / maxLen) * plotW;
+      const yScale = pct => pad.top + plotH - (pct / 100) * plotH;
+
+      const compareKey = state.cableKey === 'LMR-400' ? 'LMR-195' : 'LMR-400';
+      const compareLossPerM = getLossPerMetre(compareKey, state.freq, 0);
+
+      el.legendPrimary.textContent = state.cableKey === 'other' ? `Custom (${state.lossPerM.toFixed(2)} dB/m)` : CABLES[state.cableKey].name;
+      el.legendCompare.textContent = `${compareKey} (comparison)`;
+
+      const calcPct = (m, lpm) => Math.pow(10, -(m * lpm + state.connLoss) / 10) * 100;
+      let primaryPath = '', comparePath = '';
+      for (let i = 0; i <= 60; i++) {
+        const m = (i / 60) * maxLen;
+        const x = xScale(m).toFixed(1);
+        primaryPath += `${i === 0 ? 'M' : 'L'} ${x} ${yScale(calcPct(m, state.lossPerM)).toFixed(1)} `;
+        comparePath += `${i === 0 ? 'M' : 'L'} ${x} ${yScale(calcPct(m, compareLossPerM)).toFixed(1)} `;
+      }
+      const primaryArea = `${primaryPath} L ${xScale(maxLen).toFixed(1)} ${yScale(0).toFixed(1)} L ${xScale(0).toFixed(1)} ${yScale(0).toFixed(1)} Z`;
+
+      let gridSvg = '';
+      [0, 25, 50, 75, 100].forEach(pct => {
+        const y = yScale(pct);
+        gridSvg += `<line x1="${pad.left}" y1="${y}" x2="${W - pad.right}" y2="${y}" stroke="#e2e8f0" stroke-dasharray="${pct === 50 ? '4 4' : '0'}" />`;
+        gridSvg += `<text x="${pad.left - 10}" y="${y + 4}" text-anchor="end" fill="#64748b" font-size="12">${pct}%</text>`;
+      });
+      [0, 5, 10, 15, 20, 25, 30].forEach(m => {
+        const x = xScale(m);
+        gridSvg += `<line x1="${x}" y1="${pad.top}" x2="${x}" y2="${H - pad.bottom}" stroke="#f1f5f9" />`;
+        gridSvg += `<text x="${x}" y="${H - pad.bottom + 18}" text-anchor="middle" fill="#64748b" font-size="12">${m} m</text>`;
+      });
+
+      const curX = xScale(state.length);
+      const curY = yScale(state.pctExact);
+      const anchor = state.length > 22 ? 'end' : 'start';
+      const dx = state.length > 22 ? -10 : 10;
+
+      svg.innerHTML = `
+        <defs>
+          <linearGradient id="areaFill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#e8590c" stop-opacity="0.22" />
+            <stop offset="100%" stop-color="#e8590c" stop-opacity="0.01" />
+          </linearGradient>
+        </defs>
+        ${gridSvg}
+        <text x="${pad.left + plotW / 2}" y="${H - 4}" text-anchor="middle" fill="#64748b" font-size="12">Cable length (metres)</text>
+        <path d="${primaryArea}" fill="url(#areaFill)" />
+        <path d="${comparePath}" fill="none" stroke="#3b82f6" stroke-width="2" stroke-dasharray="6 5" opacity="0.75" />
+        <path d="${primaryPath}" fill="none" stroke="#e8590c" stroke-width="2.75" stroke-linecap="round" />
+        <line x1="${curX}" y1="${curY}" x2="${curX}" y2="${H - pad.bottom}" stroke="#e8590c" stroke-width="1.5" stroke-dasharray="3 3" opacity="0.7" />
+        <line x1="${pad.left}" y1="${curY}" x2="${curX}" y2="${curY}" stroke="#e8590c" stroke-width="1.5" stroke-dasharray="3 3" opacity="0.7" />
+        <circle cx="${curX}" cy="${curY}" r="6" fill="#e8590c" stroke="#ffffff" stroke-width="2.5" />
+        <text x="${curX + dx}" y="${Math.max(pad.top + 14, curY - 10)}" text-anchor="${anchor}" fill="#0f172a" font-size="12" font-weight="600">
+          ${state.length} m → ${Math.round(state.pctExact)}% (${formatPower(state.arrivingMw)})
+        </text>
+      `;
+
+      svg.onclick = (evt) => {
+        const rect = svg.getBoundingClientRect();
+        const relX = ((evt.clientX - rect.left) / rect.width) * W;
+        const m = Math.max(0, Math.min(maxLen, ((relX - pad.left) / plotW) * maxLen));
+        el.cableLength.value = Math.round(m * 2) / 2;
+        update();
+      };
+    }
+
+    function update() {
+      const readerDbm = Number(el.readerPower.value);
+      const length = Number(el.cableLength.value);
+      const cableKey = el.cableSelect.value;
+      const connLoss = Math.max(0, Number(el.connectorLoss.value) || 0);
+      const gain = Number(el.antennaGain.value) || 0;
+      const gainUnit = el.gainUnit.value;
+      const freq = Math.max(1, Number(el.frequency.value) || 866);
+
+      el.customLossWrap.classList.toggle('hidden', cableKey !== 'other');
+      updateSliderTrack(el.readerPower);
+      updateSliderTrack(el.cableLength);
+
+      const lossPerM = getLossPerMetre(cableKey, freq, el.customLoss.value);
+      const cableLossDb = length * lossPerM;
+      const totalLossDb = cableLossDb + connLoss;
+      const readerMw = dbmToMw(readerDbm);
+      const antennaDbm = readerDbm - totalLossDb;
+      const arrivingMw = dbmToMw(antennaDbm);
+      const ratio = Math.pow(10, -totalLossDb / 10);
+      const pctExact = ratio * 100;
+
+      const polarizationPenalty = gainUnit === 'dBic' ? 3 : 0;
+      const eirpDbm = antennaDbm + gain - polarizationPenalty;
+      const erpDbm = eirpDbm - 2.15;
+      const erpMw = dbmToMw(erpDbm);
+
+      el.readerPowerLabel.textContent = `${readerDbm} dBm = ${formatPower(readerMw)}`;
+      el.cableLengthLabel.textContent = `${length} m`;
+
+      document.querySelectorAll('.freq-preset').forEach(btn => {
+        const isMatch = Number(btn.dataset.freq) === freq;
+        btn.style.borderColor = isMatch ? '#e8590c' : '';
+        btn.style.color = isMatch ? '#e8590c' : '';
+      });
+
+      el.headlinePct.textContent = `${Math.round(pctExact)}% of the reader power reaches the antenna`;
+      el.subSummary.textContent = `${formatPower(readerMw)} leaves the reader and ${formatPower(arrivingMw)} arrives. The cable loses ${cableLossDb.toFixed(2)} dB and the connectors ${connLoss.toFixed(2)} dB.`;
+      el.diagramLengthLabel.textContent = `${length} m of cable`;
+
+      buildTaperedCable(ratio);
+      const waveScale = Math.max(0.65, Math.min(1.15, (eirpDbm - 15) / 22));
+      el.rfWaves.setAttribute('transform', `translate(664, 105) scale(${waveScale.toFixed(2)}) translate(-664, -105)`);
+
+      el.metricAntenna.textContent = `${antennaDbm.toFixed(2)} dBm (${formatPower(arrivingMw)})`;
+      el.metricEirp.textContent = `${eirpDbm.toFixed(2)} dBm (${formatPower(dbmToMw(eirpDbm))})`;
+      el.metricErp.textContent = `${erpDbm.toFixed(2)} dBm (${formatPower(dbmToMw(erpDbm))})`;
+      el.metricCableLoss.textContent = cableKey === 'other'
+        ? `${lossPerM.toFixed(3)} dB per metre (custom)`
+        : `${lossPerM.toFixed(3)} dB per metre at ${freq} MHz`;
+
+      // ETSI Compliance Calculation
+      const etsi = ETSI_LIMITS[el.etsiBand.value] || ETSI_LIMITS.lower;
+      const diffDb = erpDbm - etsi.dbm;
+      const pctOfLimit = ((erpMw / 1000) / etsi.watts) * 100;
+      const maxLegalReader = etsi.dbm + 2.15 + totalLossDb - gain + polarizationPenalty;
+      currentMaxLegalReaderDbm = maxLegalReader;
+
+      el.etsiBar.style.width = `${Math.max(2, Math.min(100, pctOfLimit)).toFixed(1)}%`;
+      if (diffDb > 0.01) {
+        el.etsiBadge.textContent = 'Exceeds ETSI limit';
+        el.etsiBadge.style.background = 'rgba(239,68,68,0.2)';
+        el.etsiBadge.style.color = '#f87171';
+        el.etsiBadge.style.borderColor = 'rgba(248,113,113,0.4)';
+        el.etsiBar.style.background = '#ef4444';
+        el.etsiStatusText.textContent = `ERP is ${formatPower(erpMw)} (${erpDbm.toFixed(2)} dBm) — ${diffDb.toFixed(2)} dB OVER the ${etsi.label} limit (${Math.round(pctOfLimit)}%). Reduce reader power to ≤ ${maxLegalReader.toFixed(1)} dBm.`;
+      } else if (diffDb > -0.5) {
+        el.etsiBadge.textContent = 'Near ETSI limit';
+        el.etsiBadge.style.background = 'rgba(245,158,11,0.2)';
+        el.etsiBadge.style.color = '#fbbf24';
+        el.etsiBadge.style.borderColor = 'rgba(251,191,36,0.4)';
+        el.etsiBar.style.background = '#f59e0b';
+        el.etsiStatusText.textContent = `ERP is ${formatPower(erpMw)} (${erpDbm.toFixed(2)} dBm) — ${Math.abs(diffDb).toFixed(2)} dB below the ${etsi.label} limit (${Math.round(pctOfLimit)}% of limit).`;
+      } else {
+        el.etsiBadge.textContent = 'Within ETSI limit';
+        el.etsiBadge.style.background = 'rgba(34,197,94,0.18)';
+        el.etsiBadge.style.color = '#4ade80';
+        el.etsiBadge.style.borderColor = 'rgba(74,222,128,0.35)';
+        el.etsiBar.style.background = '#22c55e';
+        el.etsiStatusText.textContent = `ERP is ${formatPower(erpMw)} (${erpDbm.toFixed(2)} dBm) — ${Math.abs(diffDb).toFixed(2)} dB below the ${etsi.label} limit (${Math.round(pctOfLimit)}% of limit).`;
+      }
+      el.etsiMaxReaderText.textContent = `Max legal reader power: ${maxLegalReader.toFixed(2)} dBm`;
+
+      renderChart({ cableKey, freq, lossPerM, connLoss, length, pctExact, arrivingMw });
+    }
+
+    ['input', 'change'].forEach(evt => {
+      [el.readerPower, el.cableLength, el.cableSelect, el.customLoss, el.connectorLoss, el.antennaGain, el.gainUnit, el.frequency, el.etsiBand]
+        .forEach(node => node.addEventListener(evt, update));
+    });
+
+    el.etsiBand.addEventListener('change', () => {
+      const etsi = ETSI_LIMITS[el.etsiBand.value];
+      if (etsi) {
+        el.frequency.value = etsi.defaultFreq;
+        update();
+      }
+    });
+
+    el.etsiAutoBtn.addEventListener('click', () => {
+      const clamped = Math.max(10, Math.min(36, Math.floor(currentMaxLegalReaderDbm * 2) / 2));
+      el.readerPower.value = clamped;
+      update();
+    });
+
+    document.querySelectorAll('.freq-preset').forEach(btn => {
+      btn.addEventListener('click', () => {
+        el.frequency.value = btn.dataset.freq;
+        update();
+      });
+    });
+
+    update();
+  </script>
+</body>
+</html>
